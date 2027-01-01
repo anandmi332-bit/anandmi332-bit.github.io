@@ -632,6 +632,7 @@
             h('div', null, h('strong', null, user?.name || ''), h('div', { class: 'muted small' }, user?.email || ''))),
           h('p', { class: 'muted small' }, 'Your tasks are saved in your Google Drive, in a hidden folder only Tracker can open.'),
           h('p', { class: 'muted small' }, lastSync ? `Last synced ${new Date(lastSync).toLocaleString()}` : 'Not synced yet'),
+          syncState === 'error' && lastSyncError ? h('p', { class: 'small', style: 'color:#f59e0b' }, 'Sync error: ' + lastSyncError) : null,
           h('div', { class: 'btn-row' },
             h('button', { class: 'btn ghost', onclick: () => { if (tokenValid()) { sync(); toast('Syncing…'); } else reconnect(); } }, 'Sync now'),
             h('button', { class: 'btn ghost', onclick: backup }, 'Download backup'),

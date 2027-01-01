@@ -1,5 +1,5 @@
 // Tracker service worker: keeps the app working offline. Google requests are never cached.
-const CACHE = 'tracker-v3';
+const CACHE = 'tracker-v4';
 const SHELL = ['./', 'index.html', 'app.js', 'app.css', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon-32.png'];
 
