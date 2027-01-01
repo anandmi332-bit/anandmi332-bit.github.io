@@ -4,7 +4,7 @@ plugins {
 
 // Tracker Android app: a Trusted Web Activity that opens the Tracker web app
 // full screen in Chrome, so Google sign-in and Drive sync work as on the web.
-def appUrl = project.findProperty('trackerUrl') ?: 'https://anandmi332-bit.github.io/anand332-bit.github.io/'
+def appUrl = project.findProperty('trackerUrl') ?: 'https://anandmi332-bit.github.io/'
 def appHost = new URI(appUrl).host
 
 android {

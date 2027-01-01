@@ -1,6 +1,6 @@
 # Tracker
 
-**Live app:** https://anandmi332-bit.github.io/anand332-bit.github.io/
+**Live app:** https://anandmi332-bit.github.io/
 
 A to-do list and calendar for your PC and Android phone. You sign in with Google, and your
 tasks are saved in your own Google Drive, so every device sees the same list. There is no
@@ -68,7 +68,7 @@ node serve.js      # http://localhost:3000 (needs Node.js 18+)
 `android/` builds a Trusted Web Activity that opens the live app full screen in Chrome:
 ```bash
 cd android
-gradle assembleRelease -PstorePassword=... -PtrackerUrl=https://anandmi332-bit.github.io/anand332-bit.github.io/
+gradle assembleRelease -PstorePassword=... -PtrackerUrl=https://anandmi332-bit.github.io/
 ```
 It needs the Android SDK and the signing key `android/app/tracker.keystore`, which is kept out
 of this repository. Updates to an installed app must be signed with the same key.
