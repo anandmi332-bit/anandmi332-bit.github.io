@@ -265,5 +265,5 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .acct img { width: 44px; height: 44px; border-radius: 50%; }
 @media (max-width: 760px) {
   .authbar { width: calc(100% - 24px); margin: 0 auto 8px; }
-  .sync.st-auth .sync-text { display: inline; }
+  .sync.st-auth .sync-text, .sync.st-error .sync-text { display: inline; }
 }

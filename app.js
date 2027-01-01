@@ -340,7 +340,11 @@
     const res = await fetch(url, { ...opts,
       headers: { Authorization: 'Bearer ' + token.access_token, ...(opts.headers || {}) } });
     if (res.status === 401) { token = null; LS.del('token'); throw new AuthNeeded('auth'); }
-    if (!res.ok) { const e = new Error('Google Drive error ' + res.status); e.status = res.status; throw e; }
+    if (!res.ok) {
+      let detail = '';
+      try { const j = await res.json(); detail = (j.error && (j.error.message || j.error.status)) || ''; } catch { /* not JSON */ }
+      const e = new Error(`Google Drive error ${res.status}${detail ? ': ' + detail : ''}`); e.status = res.status; throw e;
+    }
     return res;
   }
 
@@ -376,7 +380,7 @@
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
   }
 
-  let syncing = false, syncAgain = false, syncTimer = null, syncState = 'ok';
+  let syncing = false, syncAgain = false, syncTimer = null, syncState = 'ok', lastSyncError = '';
   function scheduleSync(delay = 1200) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, delay); }
 
   async function sync() {
@@ -424,7 +428,7 @@
       if (changed) render();
     } catch (e) {
       if (e instanceof AuthNeeded) setSyncState('auth');
-      else setSyncState(navigator.onLine ? 'error' : 'offline');
+      else { lastSyncError = e.message || String(e); setSyncState(navigator.onLine ? 'error' : 'offline'); }
     } finally {
       syncing = false;
       if (syncAgain) { syncAgain = false; scheduleSync(800); }
@@ -742,7 +746,14 @@
           h('button', { class: 'icon-btn only-mobile', 'aria-label': 'Menu', onclick: () => setNav(true) }, icon('menu')),
           h('h1', { id: 'view-title' }),
           h('span', { class: 'grow' }),
-          h('button', { id: 'sync', class: 'sync st-ok', onclick: () => (syncState === 'auth' ? reconnect() : sync()) },
+          h('button', { id: 'sync', class: 'sync st-ok', onclick: () => {
+            if (syncState === 'auth') return reconnect();
+            if (syncState === 'error' && lastSyncError) {
+              toast(/has not been used|is disabled|accessNotConfigured/i.test(lastSyncError)
+                ? 'Google Drive API is off. Turn it on in Google Cloud (see README).' : lastSyncError);
+            }
+            sync();
+          } },
             h('span', { class: 'dot' }), h('span', { class: 'sync-text' }, 'Synced')),
           h('button', { class: 'icon-btn', 'aria-label': 'Settings', onclick: openSettings }, icon('settings'))),
         h('div', { id: 'authbar', class: 'authbar', hidden: true },
