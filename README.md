@@ -28,7 +28,7 @@ the app works offline.
 ### 1. Put the app online with GitHub Pages
 1. Create a GitHub repository and upload this folder to it.
 2. Repository **Settings → Pages → Build and deployment**: Source **Deploy from a branch**,
-   branch **main**, folder **/docs**. Save.
+   branch **main**, folder **/ (root)**. Save.
 3. After a minute your app is at `https://<your-username>.github.io/<repo-name>/`.
 
 ### 2. Make a Google sign-in key (Client ID)
@@ -41,7 +41,7 @@ the app works offline.
 4. **Clients** (or **Credentials → Create credentials → OAuth client ID**): type
    **Web application**. Under **Authorized JavaScript origins** add
    `https://<your-username>.github.io` (and `http://localhost:3000` to try it on your computer).
-5. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) into `docs/config.js`:
+5. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) into `config.js`:
    ```js
    window.TRACKER_CONFIG = { googleClientId: 'PASTE-IT-HERE.apps.googleusercontent.com' };
    ```
@@ -74,7 +74,7 @@ It needs the Android SDK and the signing key `android/app/tracker.keystore`, whi
 of this repository. Updates to an installed app must be signed with the same key.
 
 ## Files
-- `docs/index.html`, `docs/app.js`, `docs/app.css`: the app (no build step)
-- `docs/config.js`: your Google Client ID
-- `docs/sw.js`, `docs/manifest.webmanifest`, `docs/icons/`: offline support, install and icons
+- `index.html`, `app.js`, `app.css`: the app (no build step)
+- `config.js`: your Google Client ID
+- `sw.js`, `manifest.webmanifest`, `icons/`, `.well-known/assetlinks.json`: offline, install, icons, Android app link
 - `serve.js`: small local web server for testing
