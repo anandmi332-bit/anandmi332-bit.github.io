@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.tracker.todo",
+    "sha256_cert_fingerprints": ["0D:46:33:B2:9F:7E:19:01:34:A9:F6:BE:FA:40:14:28:B3:EB:C5:C0:E9:56:9A:52:12:AF:1F:E1:D8:36:D8:58"]
+  }
+}]

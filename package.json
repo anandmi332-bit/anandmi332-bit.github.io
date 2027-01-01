@@ -1,0 +1,9 @@
+{
+  "name": "tracker",
+  "version": "2.0.0",
+  "description": "Tracker - to-do list and calendar that syncs between PC and Android through Google Drive",
+  "private": true,
+  "scripts": {
+    "start": "node serve.js"
+  }
+}
