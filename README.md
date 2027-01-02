@@ -64,6 +64,12 @@ it syncs again. Your changes stay on the device in the meantime.
 node serve.js      # http://localhost:3000 (needs Node.js 18+)
 ```
 
+## Reminders when Tracker is closed
+Settings → Reminders → **Remind me with Google Calendar** puts every task that has a date and
+time into your Google Calendar (with a pop-up at that time), so Google Calendar reminds you on
+your phone and PC even when Tracker is closed. It needs the **Google Calendar API** turned on in
+the same Google Cloud project as the Drive API.
+
 ## Android app (APK)
 `android/` builds a Trusted Web Activity that opens the live app full screen in Chrome:
 ```bash

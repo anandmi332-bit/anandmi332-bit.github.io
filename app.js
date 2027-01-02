@@ -284,6 +284,13 @@
   const CONFIG = window.TRACKER_CONFIG || {};
   const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
   const SCOPES = 'openid email profile ' + DRIVE_SCOPE;
+  // Optional: tasks with a date and time are also put in the user's Google Calendar,
+  // so Google Calendar reminds them even when Tracker is closed.
+  const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+  const CAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+  let calOn = LS.get('calOn', false);
+  let calDone = LS.get('calDone', {}); // task id -> what was last written to the calendar ('' = removed)
+  let calBusy = false, calAgain = false, calError = '';
   const FILE_NAME = 'tracker-data.json';
   const DRIVE = 'https://www.googleapis.com/drive/v3';
   const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -312,18 +319,20 @@
     let error = resp.error ? String(resp.error) : null;
     if (!error && !google.accounts.oauth2.hasGrantedAllScopes(resp, DRIVE_SCOPE)) error = 'drive_denied';
     if (error) { waiters.forEach((w) => w.reject(new Error(error))); return; }
-    token = { access_token: resp.access_token, expires_at: Date.now() + (Number(resp.expires_in) || 3600) * 1000 };
+    token = { access_token: resp.access_token, expires_at: Date.now() + (Number(resp.expires_in) || 3600) * 1000,
+      cal: google.accounts.oauth2.hasGrantedAllScopes(resp, CAL_SCOPE) };
     LS.set('token', token);
     waiters.forEach((w) => w.resolve(token));
   }
 
   // Opens Google's sign-in popup; must be called from a tap or click.
-  function requestToken(prompt) {
+  function requestToken(prompt, withCalendar = calOn) {
     return new Promise((resolve, reject) => {
       if (!initGoogle()) { reject(new Error('google_not_ready')); return; }
       tokenWaiters.push({ resolve, reject });
       if (tokenWaiters.length === 1) {
-        tokenClient.requestAccessToken({ prompt, ...(user && user.email ? { login_hint: user.email } : {}) });
+        tokenClient.requestAccessToken({ prompt, scope: withCalendar ? SCOPES + ' ' + CAL_SCOPE : SCOPES,
+          include_granted_scopes: true, ...(user && user.email ? { login_hint: user.email } : {}) });
       }
     });
   }
@@ -343,7 +352,7 @@
     if (!res.ok) {
       let detail = '';
       try { const j = await res.json(); detail = (j.error && (j.error.message || j.error.status)) || ''; } catch { /* not JSON */ }
-      const e = new Error(`Google Drive error ${res.status}${detail ? ': ' + detail : ''}`); e.status = res.status; throw e;
+      const e = new Error(`Google error ${res.status}${detail ? ': ' + detail : ''}`); e.status = res.status; throw e;
     }
     return res;
   }
@@ -426,6 +435,7 @@
       setSyncState(pending.size ? 'syncing' : 'ok');
       if (pending.size) syncAgain = true;
       if (changed) render();
+      calSync();
     } catch (e) {
       if (e instanceof AuthNeeded) setSyncState('auth');
       else { lastSyncError = e.message || String(e); setSyncState(navigator.onLine ? 'error' : 'offline'); }
@@ -433,6 +443,61 @@
       syncing = false;
       if (syncAgain) { syncAgain = false; scheduleSync(800); }
     }
+  }
+
+  const hexId = (id) => 'trk' + Array.from(new TextEncoder().encode(id), (b) => b.toString(16).padStart(2, '0')).join('');
+  const localStamp = (d) => `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+
+  async function calSync() {
+    if (!calOn || !user || !tokenValid() || !token.cal) return;
+    if (calBusy) { calAgain = true; return; }
+    calBusy = true;
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const today = todayStr();
+      for (const r of Object.values(items)) {
+        if (r.kind !== 'task') continue;
+        const t = r.data || {};
+        const known = calDone[r.id] !== undefined;
+        const want = !r.deleted && !t.done && !!t.due && !!t.time && (t.due >= today || known);
+        const sig = want ? [t.title, t.due, t.time, t.notes || ''].join('\u0001') : '';
+        if (!known && !want) continue;
+        if (calDone[r.id] === sig) continue;
+        const url = `${CAL}/${hexId(r.id)}`;
+        if (want) {
+          const start = new Date(`${t.due}T${t.time}:00`);
+          const body = { summary: t.title, description: (t.notes ? t.notes + '\n\n' : '') + 'From Tracker',
+            start: { dateTime: localStamp(start), timeZone: tz },
+            end: { dateTime: localStamp(new Date(start.getTime() + 15 * 60000)), timeZone: tz },
+            reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] }, status: 'confirmed' };
+          const opts = (m, b) => ({ method: m, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+          try { await gfetch(url, opts('PUT', body)); }
+          catch (e) { if (e.status !== 404) throw e; await gfetch(CAL, opts('POST', { id: hexId(r.id), ...body })); }
+        } else {
+          try { await gfetch(url, { method: 'DELETE' }); }
+          catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+        }
+        if (sig) calDone[r.id] = sig; else delete calDone[r.id];
+        LS.set('calDone', calDone);
+      }
+      calError = '';
+    } catch (e) {
+      if (!(e instanceof AuthNeeded)) calError = /has not been used|is disabled|accessNotConfigured/i.test(e.message)
+        ? 'Google Calendar API is off in Google Cloud. Turn it on, then tap Sync now.' : e.message;
+    } finally {
+      calBusy = false;
+      if (calAgain) { calAgain = false; calSync(); }
+    }
+  }
+
+  async function enableCalendar() {
+    try { await requestToken('', true); }
+    catch { toast('Could not connect to Google'); return false; }
+    if (!token.cal) { toast('Google Calendar access was not allowed'); return false; }
+    calOn = true; LS.set('calOn', true);
+    await calSync();
+    toast(calError ? 'Calendar: ' + calError : 'Reminders added to Google Calendar');
+    return true;
   }
 
   function setSyncState(s) {
@@ -643,6 +708,13 @@
         h('section', null, h('h3', null, 'Appearance'), field('Theme', themeSel)),
         h('section', null, h('h3', null, 'Reminders'),
           h('p', { class: 'muted small' }, 'Tasks with a time show a notification at that time while Tracker is open.'),
+          h('p', { class: 'muted small' }, 'To be reminded even when Tracker is closed, put them in Google Calendar. Google Calendar then notifies you on your phone and PC.'),
+          calOn ? h('div', null,
+            h('p', { class: 'ok small' }, 'Google Calendar reminders are on.'),
+            calError ? h('p', { class: 'small', style: 'color:#f59e0b' }, 'Calendar error: ' + calError) : null,
+            h('button', { class: 'btn ghost', onclick: () => { calOn = false; LS.set('calOn', false); close(); openSettings(); } }, 'Stop adding to Google Calendar'))
+            : h('button', { class: 'btn primary', onclick: async () => { await enableCalendar(); close(); openSettings(); } },
+              'Remind me with Google Calendar'),
           notifState === 'granted' ? h('p', { class: 'ok small' }, 'Reminders are on.')
             : notifState === 'unsupported' ? h('p', { class: 'muted small' }, 'This browser does not support notifications.')
             : h('button', { class: 'btn ghost', onclick: async () => {
@@ -715,7 +787,8 @@
   function logoutLocal() {
     try { if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token.access_token, () => {}); } catch { /* ignore */ }
     token = null; user = null; items = {}; pending = new Set(); lastSync = 0; fileId = null;
-    ['token', 'user', 'items', 'pending', 'cursor', 'lastSync', 'view', 'projectId', 'fileId'].forEach(LS.del);
+    calOn = false; calDone = {};
+    ['token', 'user', 'items', 'pending', 'cursor', 'lastSync', 'view', 'projectId', 'fileId', 'calOn', 'calDone'].forEach(LS.del);
     ui.view = 'today';
     renderAuth();
   }
